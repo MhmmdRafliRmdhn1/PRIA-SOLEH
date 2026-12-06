@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Volume2, VolumeX, X, MapPin } from 'lucide-react';
+import { ArrowLeft, Volume2, VolumeX, X, MapPin, ShoppingCart, ShoppingBag } from 'lucide-react';
 import { ISLANDS, PROVINCES_BY_ISLAND, getProvince } from '../../data/islands';
 import { museum, useMuseum } from '../../state/museumStore';
 import { soundManager } from '../../utils/sound';
@@ -49,6 +49,32 @@ const ProvinceDetail: React.FC<{ province: Province }> = ({ province }) => {
             <div className="item" key={it.name}>
               <b>{it.name}</b>
               <span>{it.note}</span>
+              {tab === 'products' && (
+                <div className="product-actions">
+                  <button
+                    type="button"
+                    className="chip-btn product-btn"
+                    onClick={() => {
+                      soundManager.playUiClick();
+                      museum.addToCart(it.name);
+                    }}
+                  >
+                    <ShoppingCart size={14} />
+                    Keranjang
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-gold product-btn-buy"
+                    onClick={() => {
+                      soundManager.playUiClick();
+                      museum.buyProduct(it.name);
+                    }}
+                  >
+                    <ShoppingBag size={14} />
+                    Beli Produk
+                  </button>
+                </div>
+              )}
             </div>
           ))
         ) : (

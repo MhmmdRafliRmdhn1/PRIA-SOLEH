@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { HelpCircle, Keyboard, Smartphone, Volume2, VolumeX, Globe2, Sparkles } from 'lucide-react';
+import { HelpCircle, Keyboard, Smartphone, Volume2, VolumeX, Globe2, Sparkles, ShoppingCart, LogIn, LogOut } from 'lucide-react';
 import { ISLANDS } from '../../data/islands';
 import { museum, useMuseum } from '../../state/museumStore';
 import { soundManager } from '../../utils/sound';
@@ -11,6 +11,9 @@ export const HUD: React.FC = () => {
   const nearby = useMuseum((s) => s.nearbyZone);
   const active = useMuseum((s) => s.activeZone);
   const target = useMuseum((s) => s.globeTarget);
+  const isLoggedIn = useMuseum((s) => s.isLoggedIn);
+  const userName = useMuseum((s) => s.userName);
+  const cartCount = useMuseum((s) => s.cartCount);
 
   useEffect(() => {
     const a = window.setTimeout(() => setWelcome('off'), 9000);
@@ -42,6 +45,42 @@ export const HUD: React.FC = () => {
           </div>
         </div>
         <div className="hud-actions">
+          <button
+            className="icon-btn cart-btn"
+            onClick={() => {
+              soundManager.playUiClick();
+              museum.openCart();
+            }}
+            aria-label="Keranjang belanja"
+            title="Keranjang"
+          >
+            <ShoppingCart size={19} />
+            {isLoggedIn && cartCount > 0 && <span className="cart-badge">{cartCount}</span>}
+          </button>
+          {isLoggedIn ? (
+            <button
+              className="chip-btn hud-user-btn"
+              onClick={() => {
+                soundManager.playUiClick();
+                museum.logout();
+              }}
+              title="Keluar dari akun"
+            >
+              <span>{userName}</span>
+              <LogOut size={15} />
+            </button>
+          ) : (
+            <button
+              className="chip-btn hud-user-btn"
+              onClick={() => {
+                soundManager.playUiClick();
+                museum.setViewState('login');
+              }}
+            >
+              <LogIn size={15} />
+              <span>Login</span>
+            </button>
+          )}
           <button className="icon-btn" onClick={toggleMute} aria-label={muted ? 'Nyalakan suara' : 'Matikan suara'}>
             {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
           </button>

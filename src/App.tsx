@@ -10,6 +10,7 @@ import { InfoPanel } from './components/ui/InfoPanel';
 import { MobileControls } from './components/ui/MobileControls';
 import { Minimap } from './components/ui/Minimap';
 import { HUD } from './components/ui/HUD';
+import { AuthOverlays } from './components/ui/AuthOverlays';
 import { ISLANDS } from './data/islands';
 import { museum, useMuseum } from './state/museumStore';
 import { playerState, rotateCamera } from './state/playerState';
@@ -28,6 +29,8 @@ if (import.meta.env.DEV) {
 }
 
 export const App: React.FC = () => {
+  const viewState = useMuseum((s) => s.viewState);
+  const authGuardOpen = useMuseum((s) => s.authGuardOpen);
   const activeZone = useMuseum((s) => s.activeZone);
   const nearbyZone = useMuseum((s) => s.nearbyZone);
   const [isTouch, setIsTouch] = useState(false);
@@ -54,6 +57,14 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (viewState !== 'main' || authGuardOpen) {
+      held.current.clear();
+      dragging.current = false;
+      syncKeys();
+    }
+  }, [viewState, authGuardOpen, syncKeys]);
+
+  useEffect(() => {
     const openNearby = () => {
       const id = museum.getState().nearbyZone;
       if (id) {
@@ -63,16 +74,22 @@ export const App: React.FC = () => {
     };
     const down = (e: KeyboardEvent) => {
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
+      const st = museum.getState();
       const k = e.key.toLowerCase();
-      if (k === 'e') {
-        if (!museum.getState().activeZone) openNearby();
-        return;
-      }
       if (k === 'escape') {
-        if (museum.getState().activeZone) {
+        if (st.authGuardOpen) {
+          museum.closeAuthGuard();
+        } else if (st.viewState === 'login') {
+          museum.goBackFromLogin();
+        } else if (st.activeZone) {
           soundManager.stopNarration();
           museum.closeZone();
         }
+        return;
+      }
+      if (st.viewState !== 'main' || st.authGuardOpen) return;
+      if (k === 'e') {
+        if (!st.activeZone) openNearby();
         return;
       }
       if (MOVE_KEYS[k] || k === 'shift') {
@@ -99,15 +116,16 @@ export const App: React.FC = () => {
     };
   }, [syncKeys]);
 
-  /* ── Drag mouse untuk memutar kamera (hanya bila dimulai di canvas) ── */
+  /* ── Drag mouse untuk memutar kamera (hanya bila dimulai di canvas saat main) ── */
   const onPointerDown = (e: React.PointerEvent) => {
+    if (viewState !== 'main' || authGuardOpen) return;
     if (!(e.target instanceof HTMLCanvasElement)) return;
     if (e.button !== 0 && e.button !== 2) return;
     dragging.current = true;
     last.current = { x: e.clientX, y: e.clientY };
   };
   const onPointerMove = (e: React.PointerEvent) => {
-    if (!dragging.current) return;
+    if (!dragging.current || viewState !== 'main' || authGuardOpen) return;
     const dx = e.clientX - last.current.x;
     const dy = e.clientY - last.current.y;
     last.current = { x: e.clientX, y: e.clientY };
@@ -149,24 +167,30 @@ export const App: React.FC = () => {
         <Physics gravity={[0, -20, 0]}>
           <Lighting />
           <MuseumScene />
-          <Avatar isInspecting={!!activeZone} />
+          <Avatar isInspecting={!!activeZone || viewState !== 'main' || authGuardOpen} />
           <CameraController />
         </Physics>
       </Canvas>
 
-      <HUD />
-      <Minimap />
-      <InfoPanel />
+      {viewState === 'main' && (
+        <>
+          <HUD />
+          <Minimap />
+          <InfoPanel />
 
-      {isTouch && (
-        <MobileControls
-          onMove={handleMove}
-          onRotateCamera={(dy, dp) => rotateCamera(-dy, dp)}
-          onInteract={() => nearbyZone && museum.openZone(nearbyZone)}
-          isNearZone={!!nearbyZone && !activeZone}
-          zoneName={nearbyZone ? ISLANDS[nearbyZone].name : undefined}
-        />
+          {isTouch && (
+            <MobileControls
+              onMove={handleMove}
+              onRotateCamera={(dy, dp) => rotateCamera(-dy, dp)}
+              onInteract={() => nearbyZone && museum.openZone(nearbyZone)}
+              isNearZone={!!nearbyZone && !activeZone}
+              zoneName={nearbyZone ? ISLANDS[nearbyZone].name : undefined}
+            />
+          )}
+        </>
       )}
+
+      <AuthOverlays />
     </div>
   );
 };
