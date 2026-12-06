@@ -38,6 +38,9 @@ export const CameraController: React.FC = () => {
 
   // Waktu (s) sejak karakter terakhir bergerak — dipakai untuk hyst­eresis auto-follow
   const idleTime = useRef(0);
+  // Koordinat mouse ternormalisasi (-1..1) untuk efek parallax saat landing / login
+  const mouseTarget = useRef({ x: 0, y: 0 });
+  const mouseSmooth = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     camera.position.copy(smoothPos.current);
@@ -45,13 +48,57 @@ export const CameraController: React.FC = () => {
     if ('near' in camera) (camera as THREE.PerspectiveCamera).near = 0.5;
     if ('far'  in camera) (camera as THREE.PerspectiveCamera).far  = 140;
     (camera as THREE.PerspectiveCamera).updateProjectionMatrix?.();
+
+    const onPointerMove = (e: PointerEvent) => {
+      const vw = window.innerWidth || 1;
+      const vh = window.innerHeight || 1;
+      const nx = Math.max(-1, Math.min(1, (e.clientX / vw) * 2 - 1));
+      const ny = Math.max(-1, Math.min(1, -((e.clientY / vh) * 2 - 1)));
+      mouseTarget.current.x = nx;
+      mouseTarget.current.y = ny;
+    };
+    const onResetMouse = () => {
+      mouseTarget.current.x = 0;
+      mouseTarget.current.y = 0;
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('blur', onResetMouse);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('blur', onResetMouse);
+    };
   }, [camera]);
 
   useFrame((_, delta) => {
     const dt     = Math.min(delta, 0.05);
     const posAlpha  = 1 - Math.exp(-dt * 7);
     const lookAlpha = 1 - Math.exp(-dt * 10);
-    const active = museum.getState().activeZone;
+    const st = museum.getState();
+    const active = st.activeZone;
+
+    /* ── Mode landing / login: subtle mouse parallax di background ── */
+    if (st.viewState === 'landing' || st.viewState === 'login') {
+      const mAlpha = 1 - Math.exp(-dt * 4);
+      mouseSmooth.current.x += (mouseTarget.current.x - mouseSmooth.current.x) * mAlpha;
+      mouseSmooth.current.y += (mouseTarget.current.y - mouseSmooth.current.y) * mAlpha;
+
+      const mx = mouseSmooth.current.x;
+      const my = mouseSmooth.current.y;
+      const pAlpha = 1 - Math.exp(-dt * 4.5);
+
+      targetPos.current.set(mx * 1.1, 3.2 + my * 0.45, 17.5);
+      targetLook.current.set(mx * 0.35, 3.2 + my * 0.2, 8.0);
+
+      smoothPos.current.lerp(targetPos.current, pAlpha);
+      smoothLook.current.lerp(targetLook.current, pAlpha);
+      _applyToCamera(camera, smoothPos.current, smoothLook.current);
+      return;
+    }
+
+    // Reset parallax saat masuk ke mode main
+    mouseSmooth.current.x = 0;
+    mouseSmooth.current.y = 0;
 
     /* ── Mode zona aktif: framing hologram ─────────────────── */
     if (active) {
