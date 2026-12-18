@@ -1,16 +1,20 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Compass, Lock, LogIn, Sparkles } from 'lucide-react';
+import { ArrowLeft, Compass, Lock, LogIn, Sparkles, UserPlus } from 'lucide-react';
 import { museum, useMuseum } from '../../state/museumStore';
 import { soundManager } from '../../utils/sound';
+import { api } from '../../utils/api';
 
 export const AuthOverlays: React.FC = () => {
   const viewState = useMuseum((s) => s.viewState);
   const authGuardOpen = useMuseum((s) => s.authGuardOpen);
   const actionNotice = useMuseum((s) => s.actionNotice);
 
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [name, setName] = useState('');
   const [identity, setIdentity] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleExplore = () => {
     soundManager.playInteractChime();
@@ -20,19 +24,37 @@ export const AuthOverlays: React.FC = () => {
   const handleGoLogin = () => {
     soundManager.playUiClick();
     setError('');
+    setMode('login');
     museum.setViewState('login');
   };
 
-  const handleSubmitLogin = (e: React.FormEvent) => {
+  const handleSubmitLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!identity.trim() || !password.trim()) {
-      setError('Mohon isi email/username dan kata sandi.');
+    if (!identity.trim() || !password.trim() || (mode === 'register' && !name.trim())) {
+      setError(
+        mode === 'register'
+          ? 'Mohon isi nama, email, dan kata sandi (minimal 6 karakter).'
+          : 'Mohon isi email dan kata sandi.'
+      );
       return;
     }
-    soundManager.playInteractChime();
+
+    setLoading(true);
     setError('');
-    museum.login(identity.trim());
-    setPassword('');
+    try {
+      const result =
+        mode === 'register'
+          ? await api.register(name.trim(), identity.trim(), password)
+          : await api.login(identity.trim(), password);
+
+      soundManager.playInteractChime();
+      museum.login(result.user.name, result.token);
+      setPassword('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal terhubung ke server backend.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -82,20 +104,37 @@ export const AuthOverlays: React.FC = () => {
               </button>
               <div className="login-card__head">
                 <div className="login-card__icon">
-                  <LogIn size={20} />
+                  {mode === 'register' ? <UserPlus size={20} /> : <LogIn size={20} />}
                 </div>
-                <h2>Masuk ke CultureVerse</h2>
-                <p>Login untuk menggunakan keranjang dan membeli produk UMKM Nusantara.</p>
+                <h2>{mode === 'register' ? 'Daftar Akun CultureVerse' : 'Masuk ke CultureVerse'}</h2>
+                <p>
+                  {mode === 'register'
+                    ? 'Buat akun baru untuk menyimpan keranjang dan pesanan UMKM.'
+                    : 'Login untuk menggunakan keranjang dan membeli produk UMKM Nusantara.'}
+                </p>
               </div>
 
+              {mode === 'register' && (
+                <label className="field">
+                  <span>Nama Lengkap</span>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="contoh: Budi Santoso"
+                    autoFocus
+                  />
+                </label>
+              )}
+
               <label className="field">
-                <span>Email atau Username</span>
+                <span>Email</span>
                 <input
-                  type="text"
+                  type="email"
                   value={identity}
                   onChange={(e) => setIdentity(e.target.value)}
-                  placeholder="contoh: budi@umkm.id"
-                  autoFocus
+                  placeholder="contoh: admin@cultureverse.id"
+                  autoFocus={mode === 'login'}
                 />
               </label>
 
@@ -111,9 +150,20 @@ export const AuthOverlays: React.FC = () => {
 
               {error && <div className="login-card__err">{error}</div>}
 
-              <button type="submit" className="btn-gold" style={{ width: '100%', marginTop: 6 }}>
-                <LogIn size={16} />
-                Login
+              <button type="submit" className="btn-gold" style={{ width: '100%', marginTop: 6 }} disabled={loading}>
+                {mode === 'register' ? <UserPlus size={16} /> : <LogIn size={16} />}
+                {loading ? 'Memproses...' : mode === 'register' ? 'Daftar' : 'Login'}
+              </button>
+              <button
+                type="button"
+                className="chip-btn"
+                style={{ width: '100%', justifyContent: 'center' }}
+                onClick={() => {
+                  setError('');
+                  setMode(mode === 'login' ? 'register' : 'login');
+                }}
+              >
+                {mode === 'login' ? 'Belum punya akun? Daftar di sini' : 'Sudah punya akun? Login'}
               </button>
               <button
                 type="button"

@@ -7,12 +7,16 @@ import { Lighting } from './components/3d/Lighting';
 import { Avatar } from './components/3d/avatar/Avatar';
 import { CameraController } from './components/3d/CameraController';
 import { InfoPanel } from './components/ui/InfoPanel';
+import { FloorMapPanel } from './components/ui/FloorMapPanel';
+import { ExhibitInfoPanel } from './components/ui/ExhibitInfoPanel';
+import { Marketplace } from './components/marketplace/Marketplace';
 import { MobileControls } from './components/ui/MobileControls';
 import { Minimap } from './components/ui/Minimap';
 import { HUD } from './components/ui/HUD';
 import { AuthOverlays } from './components/ui/AuthOverlays';
 import { ISLANDS } from './data/islands';
 import { museum, useMuseum } from './state/museumStore';
+import { marketplace, useMarketplace } from './state/marketplaceStore';
 import { playerState, rotateCamera } from './state/playerState';
 import { QUALITY } from './config/quality';
 import { soundManager } from './utils/sound';
@@ -32,6 +36,10 @@ export const App: React.FC = () => {
   const viewState = useMuseum((s) => s.viewState);
   const authGuardOpen = useMuseum((s) => s.authGuardOpen);
   const activeZone = useMuseum((s) => s.activeZone);
+  const selectedFloorRegion = useMuseum((s) => s.selectedFloorRegion);
+  const selectedGalleryId = useMuseum((s) => s.selectedGalleryId);
+  const selectedArtifactId = useMuseum((s) => s.selectedArtifactId);
+  const marketplaceOpen = useMarketplace((s) => s.isOpen);
   const nearbyZone = useMuseum((s) => s.nearbyZone);
   const [isTouch, setIsTouch] = useState(false);
 
@@ -57,19 +65,22 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (viewState !== 'main' || authGuardOpen) {
+    if (viewState !== 'main' || authGuardOpen || marketplaceOpen) {
       held.current.clear();
       dragging.current = false;
       syncKeys();
     }
-  }, [viewState, authGuardOpen, syncKeys]);
+  }, [viewState, authGuardOpen, marketplaceOpen, syncKeys]);
 
   useEffect(() => {
     const openNearby = () => {
-      const id = museum.getState().nearbyZone;
-      if (id) {
+      const st = museum.getState();
+      if (st.nearbyZone) {
         soundManager.playInteractChime();
-        museum.openZone(id);
+        museum.openZone(st.nearbyZone);
+      } else if (st.nearbyArtifactId) {
+        soundManager.playInteractChime();
+        museum.selectArtifact(st.nearbyArtifactId);
       }
     };
     const down = (e: KeyboardEvent) => {
@@ -79,15 +90,23 @@ export const App: React.FC = () => {
       if (k === 'escape') {
         if (st.authGuardOpen) {
           museum.closeAuthGuard();
+        } else if (marketplace.getState().isOpen) {
+          marketplace.close();
         } else if (st.viewState === 'login') {
           museum.goBackFromLogin();
         } else if (st.activeZone) {
           soundManager.stopNarration();
           museum.closeZone();
+        } else if (st.selectedFloorRegion) {
+          museum.closeFloorRegion();
+        } else if (st.selectedGalleryId) {
+          museum.closeGallery();
+        } else if (st.selectedArtifactId) {
+          museum.closeArtifact();
         }
         return;
       }
-      if (st.viewState !== 'main' || st.authGuardOpen) return;
+      if (st.viewState !== 'main' || st.authGuardOpen || marketplace.getState().isOpen) return;
       if (k === 'e') {
         if (!st.activeZone) openNearby();
         return;
@@ -167,7 +186,17 @@ export const App: React.FC = () => {
         <Physics gravity={[0, -20, 0]}>
           <Lighting />
           <MuseumScene />
-          <Avatar isInspecting={!!activeZone || viewState !== 'main' || authGuardOpen} />
+          <Avatar
+            isInspecting={
+              !!activeZone ||
+              !!selectedFloorRegion ||
+              !!selectedGalleryId ||
+              !!selectedArtifactId ||
+              marketplaceOpen ||
+              viewState !== 'main' ||
+              authGuardOpen
+            }
+          />
           <CameraController />
         </Physics>
       </Canvas>
@@ -177,6 +206,9 @@ export const App: React.FC = () => {
           <HUD />
           <Minimap />
           <InfoPanel />
+          <FloorMapPanel />
+          <ExhibitInfoPanel />
+          <Marketplace />
 
           {isTouch && (
             <MobileControls

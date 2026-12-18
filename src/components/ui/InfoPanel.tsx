@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Volume2, VolumeX, X, MapPin, ShoppingCart, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, Volume2, VolumeX, X, MapPin, ShoppingCart, ShoppingBag, Lock, CheckCircle2, Store, Compass } from 'lucide-react';
 import { ISLANDS, PROVINCES_BY_ISLAND, getProvince } from '../../data/islands';
 import { museum, useMuseum } from '../../state/museumStore';
+import { marketplace } from '../../state/marketplaceStore';
 import { soundManager } from '../../utils/sound';
 import { ProvinceVisual } from './ProvinceVisual';
 import type { Province } from '../../data/types';
@@ -16,6 +17,13 @@ const TABS: { id: Tab; label: string }[] = [
 
 const ProvinceDetail: React.FC<{ province: Province }> = ({ province }) => {
   const [tab, setTab] = useState<Tab>('foods');
+  const visitedProvinces = useMuseum((s) => s.visitedProvinces);
+  const nearbyZone = useMuseum((s) => s.nearbyZone);
+  const activeZone = useMuseum((s) => s.activeZone);
+
+  const isVisited = visitedProvinces.includes(province.id);
+  const isPhysicallyAtZone = nearbyZone === province.islandId || activeZone === province.islandId;
+
   useEffect(() => setTab('foods'), [province.id]);
   const list = tab === 'history' ? null : province[tab];
   return (
@@ -23,7 +31,18 @@ const ProvinceDetail: React.FC<{ province: Province }> = ({ province }) => {
       <div className="detail__hero">
         <ProvinceVisual province={province} />
       </div>
-      <div className="detail__name">{province.name}</div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div className="detail__name">{province.name}</div>
+        {isVisited ? (
+          <span className="mp-tag" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <CheckCircle2 size={12} /> Dikunjungi
+          </span>
+        ) : (
+          <span className="mp-tag" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, opacity: 0.75 }}>
+            <Lock size={12} /> Terkunci
+          </span>
+        )}
+      </div>
       <div className="detail__cap">
         <MapPin size={12} style={{ verticalAlign: '-1px' }} /> Ibu kota: {province.capital}
       </div>
@@ -49,7 +68,7 @@ const ProvinceDetail: React.FC<{ province: Province }> = ({ province }) => {
             <div className="item" key={it.name}>
               <b>{it.name}</b>
               <span>{it.note}</span>
-              {tab === 'products' && (
+              {tab === 'products' && isVisited && (
                 <div className="product-actions">
                   <button
                     type="button"
@@ -81,6 +100,59 @@ const ProvinceDetail: React.FC<{ province: Province }> = ({ province }) => {
           <div className="history">{province.history}</div>
         )}
       </div>
+
+      {/* Bagian Produk UMKM Daerah (Explore to Unlock Marketplace) */}
+      <div className="province-umkm-box">
+        <div className="province-umkm-box__head">
+          <Store size={16} color="#a8760b" />
+          <strong>Produk UMKM Daerah</strong>
+        </div>
+        {isVisited ? (
+          <>
+            <p className="province-umkm-box__desc">
+              Temukan kerajinan, karya seni, dan produk unggulan dari pelaku UMKM daerah ini.
+            </p>
+            <button
+              type="button"
+              className="btn-gold"
+              style={{ width: '100%', justifyContent: 'center' }}
+              onClick={() => {
+                soundManager.playInteractChime();
+                marketplace.open('catalog', {
+                  provinceId: province.id,
+                  provinceName: province.name
+                });
+              }}
+            >
+              <Store size={15} />
+              <span>Jelajahi Produk UMKM</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="province-umkm-box__desc">
+              Selesaikan eksplorasi budaya di zona {province.name} untuk membuka akses Produk UMKM daerah ini.
+            </p>
+            <button
+              type="button"
+              className="btn-gold"
+              disabled={!isPhysicallyAtZone}
+              style={{ width: '100%', justifyContent: 'center' }}
+              onClick={() => {
+                soundManager.playInteractChime();
+                museum.visitProvince(province.id);
+              }}
+            >
+              <Compass size={15} />
+              <span>
+                {isPhysicallyAtZone
+                  ? 'Selesaikan Eksplorasi & Buka Produk UMKM'
+                  : 'Dekati Zona Pulau di 3D untuk Membuka'}
+              </span>
+            </button>
+          </>
+        )}
+      </div>
     </>
   );
 };
@@ -88,6 +160,7 @@ const ProvinceDetail: React.FC<{ province: Province }> = ({ province }) => {
 export const InfoPanel: React.FC = () => {
   const zoneId = useMuseum((s) => s.activeZone);
   const selectedId = useMuseum((s) => s.selectedProvince);
+  const visitedProvinces = useMuseum((s) => s.visitedProvinces);
   const [speaking, setSpeaking] = useState(false);
 
   const island = zoneId ? ISLANDS[zoneId] : null;
@@ -177,7 +250,12 @@ export const InfoPanel: React.FC = () => {
                     <ProvinceVisual province={p} />
                   </div>
                   <div className="pcard__body">
-                    <div className="pcard__name">{p.name}</div>
+                    <div className="pcard__name" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                      <span>{p.name}</span>
+                      {visitedProvinces.includes(p.id) && (
+                        <CheckCircle2 size={13} color="#a8760b" aria-label="Sudah dikunjungi" />
+                      )}
+                    </div>
                     <div className="pcard__cap">{p.foods[0]?.name} · {p.products[0]?.name}</div>
                   </div>
                 </button>

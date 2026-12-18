@@ -1,8 +1,28 @@
 import React, { useEffect, useState } from 'react';
-import { HelpCircle, Keyboard, Smartphone, Volume2, VolumeX, Globe2, Sparkles, ShoppingCart, LogIn, LogOut } from 'lucide-react';
-import { ISLANDS } from '../../data/islands';
+import {
+  HelpCircle,
+  Keyboard,
+  Smartphone,
+  Volume2,
+  VolumeX,
+  Globe2,
+  Sparkles,
+  ShoppingCart,
+  LogIn,
+  LogOut,
+  MessageSquare,
+  Award,
+  Play,
+  Square,
+  Store
+} from 'lucide-react';
+import { ISLANDS, ISLAND_ORDER } from '../../data/islands';
+import { FLOATING_ARTIFACTS } from '../../data/galleryAndArtifacts';
 import { museum, useMuseum } from '../../state/museumStore';
+import { marketplace } from '../../state/marketplaceStore';
 import { soundManager } from '../../utils/sound';
+import { api } from '../../utils/api';
+import { GuestbookModal } from './GuestbookModal';
 
 export const HUD: React.FC = () => {
   const [muted, setMuted] = useState(soundManager.getMuted());
@@ -14,8 +34,14 @@ export const HUD: React.FC = () => {
   const isLoggedIn = useMuseum((s) => s.isLoggedIn);
   const userName = useMuseum((s) => s.userName);
   const cartCount = useMuseum((s) => s.cartCount);
+  const nearKiosk = useMuseum((s) => s.nearKiosk);
+  const nearbyArtifactId = useMuseum((s) => s.nearbyArtifactId);
+  const selectedArtifactId = useMuseum((s) => s.selectedArtifactId);
+  const visitedIslands = useMuseum((s) => s.visitedIslands);
+  const tourActive = useMuseum((s) => s.tourActive);
 
   useEffect(() => {
+    api.trackEvent('visit', 'museum');
     const a = window.setTimeout(() => setWelcome('off'), 9000);
     const b = window.setTimeout(() => setWelcome('gone'), 9700);
     return () => {
@@ -23,6 +49,20 @@ export const HUD: React.FC = () => {
       window.clearTimeout(b);
     };
   }, []);
+
+  useEffect(() => {
+    if (!tourActive) return;
+    let idx = 0;
+    const runStep = () => {
+      const id = ISLAND_ORDER[idx % ISLAND_ORDER.length];
+      museum.setGlobeTarget(id);
+      museum.openZone(id);
+      idx += 1;
+    };
+    runStep();
+    const timer = window.setInterval(runStep, 4500);
+    return () => window.clearInterval(timer);
+  }, [tourActive]);
 
   const toggleMute = () => {
     const m = soundManager.toggleMute();
@@ -46,10 +86,34 @@ export const HUD: React.FC = () => {
         </div>
         <div className="hud-actions">
           <button
+            className="icon-btn"
+            onClick={() => {
+              soundManager.playUiClick();
+              museum.openGuestbook();
+            }}
+            aria-label="Buku Tamu dan Statistik"
+            title="Buku Tamu & Statistik"
+          >
+            <MessageSquare size={19} />
+          </button>
+          <button
+            className="icon-btn"
+            onClick={() => {
+              soundManager.playUiClick();
+              museum.showNotice(
+                'Explore to Unlock: Kunjungi pulau & selesaikan eksplorasi provinsi di museum 3D untuk membuka Produk UMKM daerah.'
+              );
+            }}
+            aria-label="Info Marketplace Explore to Unlock"
+            title="Kunjungi provinsi di museum 3D untuk membuka Produk UMKM"
+          >
+            <Store size={19} />
+          </button>
+          <button
             className="icon-btn cart-btn"
             onClick={() => {
               soundManager.playUiClick();
-              museum.openCart();
+              marketplace.open('cart');
             }}
             aria-label="Keranjang belanja"
             title="Keranjang"
@@ -121,6 +185,96 @@ export const HUD: React.FC = () => {
         </div>
       )}
 
+      {!nearbyName && nearbyArtifactId && !selectedArtifactId && !active && (
+        <div
+          className="prompt glass"
+          onClick={() => {
+            soundManager.playInteractChime();
+            museum.selectArtifact(nearbyArtifactId);
+          }}
+        >
+          <span className="kbd" style={{ width: 32, height: 32, borderRadius: 12 }}>E</span>
+          <div>
+            <div className="prompt__t">Artefak Budaya</div>
+            <div className="prompt__m">
+              {FLOATING_ARTIFACTS.find((a) => a.id === nearbyArtifactId)?.name}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!nearbyName && !nearbyArtifactId && nearKiosk && !active && (
+        <div
+          className="prompt glass"
+          onClick={() => {
+            soundManager.playInteractChime();
+            museum.openGuestbook();
+          }}
+        >
+          <span className="kbd" style={{ width: 32, height: 32, borderRadius: 12 }}>
+            <MessageSquare size={15} />
+          </span>
+          <div>
+            <div className="prompt__t">Kios Plaza</div>
+            <div className="prompt__m">Buka Buku Tamu &amp; Statistik Live</div>
+          </div>
+        </div>
+      )}
+
+      {/* Paspor Budaya & Tur Otomatis (kiri bawah) */}
+      <div
+        className="glass"
+        style={{
+          position: 'fixed',
+          left: 18,
+          bottom: 18,
+          zIndex: 20,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          padding: '8px 12px',
+          borderRadius: 16
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600 }}>
+          <Award size={15} color="#a8760b" />
+          <span>Paspor: {visitedIslands.length}/{ISLAND_ORDER.length}</span>
+        </div>
+        <div style={{ display: 'flex', gap: 4 }}>
+          {ISLAND_ORDER.map((id) => {
+            const done = visitedIslands.includes(id);
+            return (
+              <span
+                key={id}
+                title={ISLANDS[id].name}
+                style={{
+                  width: 9,
+                  height: 9,
+                  borderRadius: '50%',
+                  background: done ? '#d9a82a' : 'rgba(168,118,11,0.2)',
+                  boxShadow: done ? '0 0 6px rgba(217,168,42,0.7)' : 'none',
+                  transition: 'all 0.25s ease'
+                }}
+              />
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          className="chip-btn"
+          style={{ padding: '4px 10px', fontSize: 12 }}
+          onClick={() => {
+            soundManager.playUiClick();
+            const next = !tourActive;
+            museum.setTourActive(next);
+            if (!next) museum.closeZone();
+          }}
+        >
+          {tourActive ? <Square size={12} /> : <Play size={12} />}
+          <span>{tourActive ? 'Stop Tur' : 'Tur Otomatis'}</span>
+        </button>
+      </div>
+
       {welcome !== 'gone' && !active && (
         <div className={`toast glass ${welcome === 'off' ? 'off' : ''}`}>
           <Sparkles size={15} color="#d9a82a" style={{ verticalAlign: '-2px' }} /> Selamat datang di <b>CultureVerse</b>. Berjalanlah menuju salah satu
@@ -169,6 +323,7 @@ export const HUD: React.FC = () => {
           </div>
         </div>
       )}
+      <GuestbookModal />
     </>
   );
 };

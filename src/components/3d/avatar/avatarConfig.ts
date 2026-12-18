@@ -9,16 +9,17 @@ export const AVATAR_GLB_URL = '/models/telkom-student.glb';
 /** Tinggi target avatar (m). GLB akan diskalakan ke tinggi ini. */
 export const AVATAR_HEIGHT = 1.72;
 
-/** Warna almamater Telkom University: merah. Logo resmi TIDAK dibuat; lihat catatan patch dada. */
+/** Palet pengunjung museum masa depan CultureVerse: ivory, champagne gold & gelap modern. */
 export const UNIFORM = {
-  jacket: '#c4161c',
-  jacketShade: '#a01015',
-  trim: '#7d0b10',
-  pants: '#15161a',
-  shoe: '#f2f0ea',
-  sole: '#2a2a2e',
-  skin: '#d6a37c',
-  hair: '#17110e'
+  jacket: '#f6f1e4',
+  jacketShade: '#e5dac1',
+  innerShirt: '#2b2622',
+  trim: '#d4a238',
+  pants: '#1d2026',
+  shoe: '#f7f4ec',
+  sole: '#2b2b30',
+  skin: '#dca882',
+  hair: '#1c1512'
 } as const;
 
 // Parameter fisika kapsul (sama seperti sebelumnya agar collision tetap konsisten)

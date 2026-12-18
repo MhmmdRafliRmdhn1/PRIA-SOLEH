@@ -117,6 +117,19 @@ export const CameraController: React.FC = () => {
       return;
     }
 
+    /* ── Mode fokus Peta Lantai Nusantara ───────────────────── */
+    if (st.selectedFloorRegion && st.floorRegionFocusPoint) {
+      const [fx, fy, fz] = st.floorRegionFocusPoint;
+      // Posisikan kamera serong ke depan-atas pulau yang dipilih agar pulau terlihat jelas di kiri panel info
+      targetPos.current.set(fx + 1.1, fy + 2.75, fz + 3.4);
+      targetLook.current.set(fx + 0.55, fy + 0.08, fz);
+
+      smoothPos.current.lerp(targetPos.current, posAlpha);
+      smoothLook.current.lerp(targetLook.current, lookAlpha);
+      _applyToCamera(camera, smoothPos.current, smoothLook.current);
+      return;
+    }
+
     /* ── Mode normal: third-person auto-follow ──────────────── */
     const { x: ax, y: ay, z: az } = playerState.position;
     const moving = playerState.moving;
