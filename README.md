@@ -21,7 +21,7 @@ CultureVerse adalah prototipe museum virtual 3D yang mempertemukan eksplorasi wa
 
 - Pengunjung dapat masuk sebagai tamu atau membuat akun dan login.
 - Buku Tamu menerima pesan dan rating, serta menampilkan total kunjungan dan tujuan yang populer.
-- Backend menyimpan akun, progres kunjungan, komentar, bookmark, aktivitas, keranjang, dan pesanan di SQLite.
+- Backend menyimpan akun, progres kunjungan, komentar, bookmark, aktivitas, keranjang, dan pesanan. Lokal memakai SQLite; deployment memakai Cloudflare D1.
 
 ### Marketplace UMKM
 
@@ -53,7 +53,7 @@ Pemeriksaan backend: `http://localhost:4000/api/health`.
 
 ### Kebutuhan
 
-- Node.js **22.13 atau lebih baru** (backend memakai `node:sqlite`).
+- Node.js **22.13 atau lebih baru** (backend lokal memakai `node:sqlite`).
 - pnpm **9.15.9** (versi proyek tercatat di `package.json`).
 - npm untuk memasang dependensi backend.
 
@@ -100,14 +100,48 @@ Untuk pratinjau frontend hasil build:
 pnpm preview
 ```
 
-`pnpm preview` hanya menyajikan frontend. Saat deployment, arahkan permintaan `/api` dari web server/reverse proxy ke backend; proxy API di `vite.config.ts` hanya aktif pada server pengembangan Vite.
+`pnpm preview` hanya menyajikan frontend. Proxy API di `vite.config.ts` hanya aktif pada server pengembangan Vite.
+
+## Deployment gratis: Cloudflare Workers + D1 dan Vercel
+
+Backend Express dapat dijalankan sebagai Cloudflare Worker dengan database D1; frontend tetap dapat dipasang di Vercel. Database D1 yang baru dibuat akan diisi katalog awal saat Worker pertama kali dijalankan. Data dari SQLite lokal tidak otomatis dipindahkan.
+
+### 1. Hubungkan Worker ke D1
+
+1. Di Cloudflare, buat database D1 bernama `pria-soleh-db` (atau sesuaikan nama dan `database_id` di `server/wrangler.jsonc`).
+2. Dari folder `server`, deploy backend:
+
+   ```bash
+   npm install
+   npx wrangler deploy
+   ```
+
+   Jika belum pernah menghubungkan Wrangler, jalankan `npx wrangler login` terlebih dahulu. Pastikan database ID di `wrangler.jsonc` sama dengan ID D1 pada dashboard.
+3. Di pengaturan Worker, tambahkan Secret `JWT_SECRET` dengan nilai acak yang panjang. Jangan menaruh secret ini di Vercel atau di kode sumber.
+4. Salin alamat Worker yang berakhiran `workers.dev`, misalnya `https://pria-soleh-api.<subdomain>.workers.dev`.
+
+### 2. Hubungkan frontend Vercel ke Worker
+
+Tambahkan Environment Variable `VITE_API_BASE_URL` pada **Project Settings → Environment Variables** di proyek Vercel, isi dengan alamat Worker tanpa garis miring di akhir, pilih Production (dan Preview bila diperlukan), lalu simpan. Redeploy frontend agar nilai tersebut masuk ke hasil build.
+
+Frontend yang baru dibuild akan mengirim permintaan API ke Worker. Jika UI Vercel yang terlihat hanya halaman **Environments**, itu halaman pengelolaan environment, bukan variabel; buka **Settings → Environment Variables** pada proyek.
+
+### Menjalankan Worker lokal
+
+```bash
+cd server
+npm install
+npm run dev:worker
+```
+
+Wrangler akan meminta login Cloudflare dan menggunakan binding D1 yang dikonfigurasi. Untuk pengembangan tanpa Cloudflare, gunakan `npm run dev` yang menjalankan backend lokal dengan SQLite.
 
 ## Database dan konfigurasi backend
 
-- SQLite dibuat otomatis pada `server/data/museum.db` ketika backend pertama kali dijalankan. Database awal mengisi data demo dan katalog; file database lokal diabaikan Git agar akun, pesanan, dan aktivitas pengguna tidak ikut ter-commit.
+- Pada pengembangan lokal, SQLite dibuat otomatis pada `server/data/museum.db`. Pada deployment Worker, tabel dan katalog awal dibuat di D1 saat Worker dijalankan.
 - `PORT` mengatur port backend; nilai bawaan `4000`.
 - `JWT_SECRET` menandatangani token sesi. Untuk deployment, atur secret acak yang kuat di environment server. Nilai bawaan dalam kode hanya untuk pengembangan lokal.
-- Akun kurator demo dibuat saat database baru diinisialisasi (lihat `server/src/db.ts`). Sebelum deployment, ubah kredensial demo dan gunakan database milik deployment.
+- Akun kurator demo hanya dibuat pada database lokal; tidak ada akun admin bawaan yang dibuka pada D1.
 - Sebagian gambar produk demo dimuat dari URL eksternal, sehingga memerlukan koneksi internet.
 
 Contoh PowerShell untuk mengatur secret pada sesi terminal saat ini:
@@ -127,7 +161,7 @@ pnpm dev:all
 ## Teknologi
 
 - Frontend: React 18, TypeScript, Vite, Three.js, React Three Fiber, Drei, dan Rapier.
-- Backend: Node.js, Express, dan SQLite melalui `node:sqlite`.
+- Backend: Express, SQLite (`node:sqlite`) untuk lokal, serta Cloudflare Workers dan D1 untuk deployment.
 - Autentikasi: kata sandi di-hash dengan scrypt dan sesi memakai token bertanda tangan.
 
 ## Struktur proyek

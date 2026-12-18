@@ -1,5 +1,3 @@
-import type { DatabaseSync } from 'node:sqlite';
-
 interface SeedProductSpec {
   slug: string;
   provinceId: string;
@@ -1074,14 +1072,14 @@ const ALL_PROVINCE_CATALOG: SeedProductSpec[] = [
   }
 ];
 
-export function seedAllProvincesCatalog(db: DatabaseSync): void {
+export async function seedAllProvincesCatalog(db: typeof import('./db.js').db): Promise<void> {
   // Pastikan seller resmi demo tersedia
-  let officialSeller = db
+  let officialSeller = await db
     .prepare("SELECT id FROM sellers WHERE name = 'CultureVerse Official (Demo)'")
     .get() as { id: number } | undefined;
 
   if (!officialSeller) {
-    const r = db
+    const r = await db
       .prepare('INSERT INTO sellers (name, description, location) VALUES (?, ?, ?)')
       .run(
         'CultureVerse Official (Demo)',
@@ -1091,10 +1089,10 @@ export function seedAllProvincesCatalog(db: DatabaseSync): void {
     officialSeller = { id: Number(r.lastInsertRowid) };
   }
 
-  const cats = db.prepare('SELECT id, slug FROM categories').all() as Array<{ id: number; slug: string }>;
+  const cats = await db.prepare('SELECT id, slug FROM categories').all() as Array<{ id: number; slug: string }>;
   const catBySlug = new Map(cats.map((c) => [c.slug, c.id]));
 
-  const insertProduct = db.prepare(`
+  const insertProduct = await db.prepare(`
     INSERT INTO products (
       seller_id, category_id, slug, name, description, price, stock,
       source_type, shopee_url, image_url, region, province_id, is_active
@@ -1103,19 +1101,19 @@ export function seedAllProvincesCatalog(db: DatabaseSync): void {
     ON CONFLICT(slug) DO NOTHING
   `);
 
-  const insertImage = db.prepare(`
+  const insertImage = await db.prepare(`
     INSERT INTO product_images (product_id, image_url, is_primary)
     SELECT ?, ?, 1
     WHERE NOT EXISTS (SELECT 1 FROM product_images WHERE product_id = ?)
   `);
 
-  const findBySlug = db.prepare('SELECT id FROM products WHERE slug = ?');
+  const findBySlug = await db.prepare('SELECT id FROM products WHERE slug = ?');
 
   for (const item of ALL_PROVINCE_CATALOG) {
-    const categoryId = catBySlug.get(item.categorySlug) ?? 1;
+    const categoryId = await catBySlug.get(item.categorySlug) ?? 1;
     const imageUrl = `/api/marketplace/artwork/${item.slug}.svg`;
 
-    insertProduct.run(
+    await insertProduct.run(
       officialSeller.id,
       categoryId,
       item.slug,
@@ -1128,9 +1126,9 @@ export function seedAllProvincesCatalog(db: DatabaseSync): void {
       item.provinceId
     );
 
-    const row = findBySlug.get(item.slug) as { id: number } | undefined;
+    const row = await findBySlug.get(item.slug) as { id: number } | undefined;
     if (row) {
-      insertImage.run(row.id, imageUrl, row.id);
+      await insertImage.run(row.id, imageUrl, row.id);
     }
   }
 }

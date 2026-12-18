@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pria-soleh-api",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-18",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pria-soleh-db",
+      "database_id": "5a1af317-cdb1-454e-bfce-5f5e77544a53"
+    }
+  ]
+}
