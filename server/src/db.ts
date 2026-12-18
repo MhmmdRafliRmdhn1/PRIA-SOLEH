@@ -250,7 +250,16 @@ export async function initDatabase(): Promise<void> {
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
   `;
-  await db.exec(d1 ? schema.replace('PRAGMA foreign_keys = ON;', '') : schema);
+  if (d1) {
+    const d1Schema = schema
+      .replace('PRAGMA foreign_keys = ON;', '')
+      .split(';')
+      .map((statement) => statement.trim())
+      .filter(Boolean);
+    await d1.batch(d1Schema.map((statement) => d1!.prepare(statement)));
+  } else {
+    await db.exec(schema);
+  }
   await db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_products_slug ON products(slug)');
 
   if (!d1) await runSafeMigrations();
