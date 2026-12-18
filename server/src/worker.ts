@@ -7,8 +7,12 @@ if (!process.env.JWT_SECRET) {
   throw new Error('Set the JWT_SECRET Worker secret before deploying the API.');
 }
 
-setD1Database(env.DB);
-await initDatabase();
+// Cloudflare's upload validator may evaluate the module without runtime bindings.
+// Skip DB bootstrap in that validation context; real Worker requests have env.DB.
+if (env.DB) {
+  setD1Database(env.DB);
+  await initDatabase();
+}
 
 app.listen(3000);
 export default httpServerHandler({ port: 3000 });
